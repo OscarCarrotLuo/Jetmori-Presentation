@@ -1,4 +1,4 @@
-/* Jetmori — the journey: the aircraft seen from behind and above, flying its route over the dotted earth, as on an
+/* Flylogue — the journey: the aircraft seen from behind and above, flying its route over the dotted earth, as on an
    airline's map screen.
    The earth is the same halftone as the globe's (globe.js): a screen-space grid of dots, each sized from the land under
    it. Here the view is a camera on the aircraft's own orbit, so each dot's ray is cut with the sphere in perspective.
@@ -92,7 +92,7 @@
     }
     /* the clock: in the air the true place, else the flight over and over. A finger on the track holds it (seek) */
     step(now) {
-      const dt = Math.min(60, now - this.last); this.last = now;
+      const dt = Math.min(60, now - this.last); this.last = now; this.dt = dt;
       // left alone, the camera comes back behind the aircraft
       if (!this.held && now > this.hold && (this.yaw || this.pitch || this.zoom !== 1)) {
         const k = Math.exp(-dt / 500); this.yaw *= k; this.pitch *= k; this.zoom = 1 + (this.zoom - 1) * k;
@@ -143,6 +143,7 @@ height(t) { return this.high * (0.1 + 0.9 * (1 - (2 * t - 1) ** 4)); }
       x.clearRect(0, 0, w, h);
       const c = this.look3(w, h, now);
       this.ground(x, c);
+      if (this.cities) this.towns(x, c, L);
       this.plane(x, c, L, true); // its shadow, under the route's names
       this.route(x, c, L);
       this.plane(x, c, L);
@@ -182,6 +183,44 @@ height(t) { return this.high * (0.1 + 0.9 * (1 - (2 * t - 1) ** 4)); }
       x.fillStyle = L.land; x.fill(land);
     }
 
+    /* the big cities in view (cities: [{ lon, lat, name }], the biggest first): a small dot and the name, as many as there is room
+       for, none over another, the aircraft, the airports' names or the type over the map (avoid: boxes in pixels). Near the rim,
+       where the ground is seen edge on, none. The nearer the camera, the smaller the cities it names (top: how far down the list it
+       goes). A name that comes into view fades in */
+    towns(x, c, L) {
+      const list = this.cities, { w, h } = c, big = h > 420, px = big ? 13 : 11, most = big ? 9 : 5, floor = h - (this.foot || 0);
+      const top = Math.min(list.length, Math.round(clamp(240 / c.far, 150, 1400)));
+      if (list !== this.townsOf) { this.townsOf = list; this.townV = list.map((t) => vec(t.lon, t.lat)); this.townA = new Map(); }
+      const r0 = Math.max(Math.min(w, h) * 0.17, c.f * c.size * 0.36), taken = [[c.cx - r0, c.cy - r0 * 0.8, c.cx + r0, c.cy + r0 * 0.8], ...(this.avoid || [])];
+      for (const v of [this.va, this.vb]) { // the airports, a name either side of the dot
+        const p = mul(v, 1.0005), q = this.hidden(c, p) ? null : this.put(c, p);
+        if (q) taken.push([q[0] - 96, q[1] - 12, q[0] + 96, q[1] + 12]);
+      }
+      const hit = (b) => taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
+      const ends = Math.cos(70 / RE), shown = smooth(this.vis), A = this.townA, now = new Set(), step = (this.dt || 16) / 450;
+      x.font = `500 ${px}px "Helvetica Neue", "Inter Tight", Helvetica, Arial, sans-serif`; x.textBaseline = 'middle'; x.lineJoin = 'round';
+      for (let i = 0, n = 0; i < top && n < most; i++) {
+        const v = this.townV[i];
+        if (dot(v, this.va) > ends || dot(v, this.vb) > ends) continue; // the airport's own city
+        const p = mul(v, 1.0003); if (this.hidden(c, p)) continue;
+        const q = this.put(c, p); if (!q || q[0] < 8 || q[0] > w - 8 || q[1] < (big ? 12 : 40) || q[1] > floor - 18) continue;
+        if (dot(norm(add(c.eye, p, -1)), v) < 0.32) continue; // edge on
+        const t = list[i], tw = t.w && t.w[px] || ((t.w = t.w || {})[px] = x.measureText(t.name).width), left = q[0] + 9 + tw > w - 6, half = px * 0.62;
+        const b = left ? [q[0] - 9 - tw - 10, q[1] - half - 5, q[0] + 10, q[1] + half + 5] : [q[0] - 10, q[1] - half - 5, q[0] + 9 + tw + 10, q[1] + half + 5]; // with room round it
+        if (hit(b)) continue;
+        taken.push(b); n++; now.add(i);
+        const a = Math.min(1, (A.get(i) || 0) + step); A.set(i, a);
+        const fade = a * shown * (this.foot ? smooth((floor - q[1]) / 60) : 1);
+        x.globalAlpha = fade * 0.9; x.fillStyle = L.text;
+        x.beginPath(); x.arc(q[0], q[1], big ? 2.4 : 2, 0, 6.2832); x.fill();
+        x.globalAlpha = fade * 0.78; x.textAlign = left ? 'right' : 'left';
+        x.strokeStyle = L.ground; x.lineWidth = 4; x.strokeText(t.name, q[0] + (left ? -9 : 9), q[1]);
+        x.fillText(t.name, q[0] + (left ? -9 : 9), q[1]);
+      }
+      for (const k of A.keys()) if (!now.has(k)) A.delete(k);
+      x.globalAlpha = 1;
+    }
+
     /* the way flown solid behind the aircraft, the way left dotted ahead, and both airports */
     route(x, c, L) {
       const run = (a, b, dash) => {
@@ -203,15 +242,17 @@ height(t) { return this.high * (0.1 + 0.9 * (1 - (2 * t - 1) ** 4)); }
       x.lineWidth = 1.6; run(this.t, 1, [0.5, 6]);
       const big = c.w > 0 && c.h > 420, px = big ? 15 : 12;
       x.font = FONT(px); x.textBaseline = 'middle';
-      for (const [v, name] of [[this.va, this.r.from], [this.vb, this.r.to]]) {
+      for (const [v, name, code] of [[this.va, this.r.from, this.r.fromCode], [this.vb, this.r.to, this.r.toCode]]) {
         const p = mul(v, 1.0005); if (this.hidden(c, p)) continue;
         const q = this.put(c, p); if (!q || q[2] < c.far * 0.3 || q[1] > floor - 16) continue;
         const near = Math.hypot(q[0] - c.cx, q[1] - c.cy) < Math.min(c.w, c.h) * 0.16; // the aircraft is on it
         x.fillStyle = HOT; x.beginPath(); x.arc(q[0], q[1], big ? 5 : 4, 0, 6.2832); x.fill();
         if (near) continue;
-        const left = q[0] > c.w - 60; x.textAlign = left ? 'right' : 'left'; x.fillStyle = L.text;
-        x.strokeStyle = L.ground; x.lineWidth = 6; x.strokeText(name, q[0] + (left ? -11 : 11), q[1]); // no dots through it
-        x.fillText(name, q[0] + (left ? -11 : 11), q[1]);
+        const left = q[0] > c.w - 60, parts = window.portParts && code ? window.portParts(code) : [name, ''];
+        x.fillStyle = L.text; x.strokeStyle = L.ground; x.lineWidth = 6; // the halo: no dots through it
+        const ga = x.globalAlpha; x.globalAlpha = ga * (window.portFade ? window.portFade() : 1); // fading in after a turn of the names
+        window.tagText(x, parts, q[0] + (left ? -11 : 11), q[1], left ? 'right' : 'left', true);
+        x.globalAlpha = ga;
       }
       x.globalAlpha = 1;
     }

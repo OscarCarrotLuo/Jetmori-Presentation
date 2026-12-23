@@ -1,4 +1,4 @@
-/* Jetmori slides — the Atlas on one earth. The earth (assets/earth.js) stays where it is from slide to slide; only what lies
+/* Flylogue's page — the Atlas on one earth. The earth (assets/earth.js) stays where it is from slide to slide; only what lies
    on it changes: every flight, the countries crossed, the world's network, the routes, the airports, the longest flight,
    the hours of departure, the years */
 (function () {
@@ -6,7 +6,7 @@
   const D2R = Math.PI / 180, TAU = 2 * Math.PI, HOT = '#ff4d1f';
   const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), ease = (x) => 1 - Math.pow(1 - clamp(x, 0, 1), 4), mix = (a, b, k) => a + (b - a) * k;
   const vec = (lon, lat) => [Math.cos(lat * D2R) * Math.cos(lon * D2R), Math.cos(lat * D2R) * Math.sin(lon * D2R), Math.sin(lat * D2R)];
-  const NOON = Date.UTC(2026, 11, 18, 17, 0);
+  const NOON = Date.UTC(2026, 11, 23, 17, 0);
   /* where each page looks, how fast it turns (°/s), and when the sun stands (ms, or 'night') */
   const VIEW = {
     general: { at: [-78, 28], spin: 2.6, sun: NOON }, crossed: { at: [-70, 42], spin: 3.4, sun: NOON }, network: { at: [-58, 38], spin: 3.4, sun: 'night' }, routes: { at: [-96, 36], spin: -.6, sun: NOON - 3 * 36e5 },
@@ -31,8 +31,8 @@
       if (calm) { for (const k in W) W[k] = +(k === page); t = Math.max(t, 30); seen = 1; }
       /* to the page's view, then turning */
       if (from) { const k = ease((t - from.t) / 1.8); let d = ((v.at[0] - from.lon + 540) % 360 + 360) % 360 - 180; lon = from.lon + d * k; lat = mix(from.lat, v.at[1], k); if (k >= 1) { from = null; vel = 0; } } else if (!hold) { vel += ((calm ? 0 : v.spin) - vel) * Math.min(1, dt * 1.4); lon += vel * dt; }
-      const { r, cx, cy } = window.ART.place(w, h), lo = lon * D2R, la = lat * D2R, u = h / 1080;
-      const want = v.sun === 'night' ? (() => { const n = [Math.cos(la) * Math.sin(lo + 2.6), -.25, Math.cos(la) * Math.cos(lo + 2.6)]; const m = Math.hypot(...n); return n.map((x) => x / m); })() : E.sun(v.sun === 'day' ? Date.UTC(2026, 11, 18) + ((t - fromT) * 1.2 + 10) % 24 * 36e5 : v.sun);
+      const { r, cx, cy } = window.ART.place(w, h), lo = lon * D2R, la = lat * D2R, u = window.ART.scale(w, h);
+      const want = v.sun === 'night' ? (() => { const n = [Math.cos(la) * Math.sin(lo + 2.6), -.25, Math.cos(la) * Math.cos(lo + 2.6)]; const m = Math.hypot(...n); return n.map((x) => x / m); })() : E.sun(v.sun === 'day' ? Date.UTC(2026, 11, 23) + ((t - fromT) * 1.2 + 10) % 24 * 36e5 : v.sun);
       if (!sun) sun = want; else { sun = sun.map((x, i) => mix(x, want[i], Math.min(1, dt * 2.6))); const m = Math.hypot(...sun) || 1; sun = sun.map((x) => x / m); }
       g.setTransform(z, 0, 0, z, 0, 0); g.clearRect(0, 0, w, h); if (!E.ready) return;
       const disc = { disc: [cx, cy, r * (.94 + .06 * ease(seen)), 0], at: [((lon + 540) % 360 + 360) % 360 - 180, lat] }, box4 = [0, 0, w, h], lay = ['crossed', 'network'].filter((k) => W[k] > .01 && layers[k].ok);
@@ -62,7 +62,7 @@
       /* the sun goes round; each flight lights up as its hour comes */
       show('departures', (s) => { const m = ((s * 1.2 + 10) % 24) * 60; for (const f of flights) { let d = m - f.m; if (d < 0) d += 1440; const k = d / 130; const p = P[f.a].v; if (k < 1) { const q = put(p); if (q[2] < .02) continue; g.strokeStyle = `rgba(255,77,31,${1 - k})`; g.lineWidth = 5 * u; g.beginPath(); g.arc(q[0], q[1], (8 + k * 60) * u, 0, TAU); g.stroke(); line(f.r, 3.4 * (1 - k), `rgba(255,255,255,${.9 * (1 - k)})`); } } for (const p of most) spot(p.v, 6, HOT); });
       /* the flights in the order they were flown */
-      show('years', (s) => { const y = 2019.6 + clamp((s - .4) / 11, 0, 1) * 7.4; for (const f of flights) { const k = (y - f.y) / .35; if (k <= 0) continue; line(f.r, k < 1 ? 5 : 1.8, k < 1 ? HOT : 'rgba(255,255,255,.5)', 0, Math.min(1, k * 2)); spot(P[f.a].v, 6, HOT); } api.fig && page === 'years' && api.fig(0, String(Math.min(2026, Math.floor(y)))); });
+      show('years', (s) => { const y = 2023.6 + clamp((s - .4) / 9, 0, 1) * 3.4; for (const f of flights) { const k = (y - f.y) / .35; if (k <= 0) continue; line(f.r, k < 1 ? 5 : 1.8, k < 1 ? HOT : 'rgba(255,255,255,.5)', 0, Math.min(1, k * 2)); spot(P[f.a].v, 6, HOT); } api.fig && page === 'years' && api.fig(0, String(Math.min(2026, Math.floor(y)))); });
     }
     let fromT = 0;
     c.addEventListener('pointerdown', (e) => { if (e.pointerType === 'touch') return; from = null; hold = { x: e.clientX, y: e.clientY, t: performance.now() }; c.setPointerCapture(e.pointerId); });
@@ -70,5 +70,5 @@
     for (const ev of ['pointerup', 'pointercancel']) c.addEventListener(ev, () => { hold = null; });
     return { go(p) { const first = !page; page = p; fromT = t; from = first ? null : { t, lon, lat }; if (first) { [lon, lat] = VIEW[p].at; } if (!on) { on = true; last = performance.now(); requestAnimationFrame(frame); } }, stop() { on = false; }, size };
   }
-  for (const k of Object.keys(VIEW)) window.ART['a_' + k] = (box, api) => ({ start() { window.Earth.load(); if (!G) G = make(box, api); clearTimeout(G.off); G.go(k); }, stop() { if (G) { clearTimeout(G.off); G.off = setTimeout(() => G.stop(), 700); } }, size() { if (G) G.size(); }, again() { if (G) G.go(k); } });
+  for (const k of Object.keys(VIEW)) window.ART[k] = (box, api) => ({ start() { window.Earth.load(); if (!G) G = make(box, api); clearTimeout(G.off); G.go(k); }, stop() { if (G) { clearTimeout(G.off); G.off = setTimeout(() => G.stop(), 700); } }, size() { if (G) G.size(); }, again() { if (G) G.go(k); } });
 })();

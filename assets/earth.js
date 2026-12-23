@@ -1,4 +1,4 @@
-/* Jetmori — the real earth, for the black look.
+/* Flylogue — the real earth, for the black look.
    The ground under the globe (globe.js), the journey (journey.js) and the Atlas's maps (atlas.js), from satellite pictures:
    the land by day, the cities' lights by night, the clouds (earth/, made by tools/make_earth.py). Lit by the sun where it
    stands at a given moment, so day and night fall as they do then.
@@ -99,8 +99,9 @@ in vec2 p; void main() { gl_Position = vec4(p, 0., 1.); }`;
     const a = gl.getAttribLocation(prog, 'p'); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
     U = {}; for (const n of ['mode', 'view', 'disc', 'at', 'unfold', 'eye', 'fwd', 'rgt', 'up', 'lens', 'sun', 'look', 'cover', 'day', 'night', 'cloud', 'over']) U[n] = gl.getUniformLocation(prog, n);
   }
+  const pictures = () => window.EARTH ? Promise.resolve(window.EARTH) : (pictures.p = pictures.p || new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'assets/earth-pictures.js'; s.onload = () => ok(window.EARTH); s.onerror = no; document.head.append(s); }));
   async function picture(name, unit, colour) {
-    const img = new Image(); img.src = window.EARTH[name]; await img.decode();
+    const img = new Image(); img.src = (await pictures())[name]; await img.decode();
     const max = gl.getParameter(gl.MAX_TEXTURE_SIZE), aniso = gl.getExtension('EXT_texture_filter_anisotropic');
     let from = img;
     if (img.naturalWidth > max) { from = document.createElement('canvas'); from.width = max; from.height = max / 2; from.getContext('2d').drawImage(img, 0, 0, max, max / 2); }
